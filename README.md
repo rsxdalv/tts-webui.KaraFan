@@ -33,12 +33,10 @@ KaraFan can now be installed as a standard Python package:
 pip install -e .
 ```
 
-See [INSTALL.md](INSTALL.md) for detailed installation instructions and API usage examples.
-
 ### Quick API Example
 
 ```python
-from api import separate_audio
+from karafan.api import separate_audio
 
 # Separate audio into vocals and music
 result = separate_audio("your_song.mp3")

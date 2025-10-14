@@ -39,14 +39,14 @@ def test_pyproject_toml_structure():
 def test_api_file_exists():
     """Test that api.py exists"""
     project_root = get_project_root()
-    api_path = os.path.join(project_root, 'api.py')
-    assert os.path.exists(api_path), "api.py should exist"
+    api_path = os.path.join(project_root, 'karafan', 'api.py')
+    assert os.path.exists(api_path), "karafan/api.py should exist"
 
 
 def test_api_has_required_functions():
     """Test that api.py has all required functions"""
     project_root = get_project_root()
-    api_path = os.path.join(project_root, 'api.py')
+    api_path = os.path.join(project_root, 'karafan', 'api.py')
     
     with open(api_path, 'r') as f:
         content = f.read()
@@ -62,7 +62,7 @@ def test_api_has_required_functions():
 def test_separate_audio_signature():
     """Test that separate_audio has correct signature"""
     project_root = get_project_root()
-    api_path = os.path.join(project_root, 'api.py')
+    api_path = os.path.join(project_root, 'karafan', 'api.py')
     
     with open(api_path, 'r') as f:
         content = f.read()
@@ -82,34 +82,28 @@ def test_separate_audio_signature():
 def test_package_init_exists():
     """Test that __init__.py exists at package root"""
     project_root = get_project_root()
-    init_path = os.path.join(project_root, '__init__.py')
-    assert os.path.exists(init_path), "__init__.py should exist at package root"
+    init_path = os.path.join(project_root, 'karafan', '__init__.py')
+    assert os.path.exists(init_path), "karafan/__init__.py should exist at package root"
 
 
 def test_package_init_exports():
     """Test that __init__.py has version info"""
     project_root = get_project_root()
-    init_path = os.path.join(project_root, '__init__.py')
+    init_path = os.path.join(project_root, 'karafan', '__init__.py')
     
     with open(init_path, 'r') as f:
         content = f.read()
     
-    # Just check that version is defined
+    # Just check that version is defined and api is exposed
     assert '__version__' in content, f"__init__.py should define __version__"
+    assert 'api' in content, f"__init__.py should expose api module"
 
 
 def test_app_init_exists():
     """Test that App/__init__.py exists"""
     project_root = get_project_root()
-    app_init_path = os.path.join(project_root, 'App', '__init__.py')
-    assert os.path.exists(app_init_path), "App/__init__.py should exist"
-
-
-def test_install_guide_exists():
-    """Test that INSTALL.md exists"""
-    project_root = get_project_root()
-    install_path = os.path.join(project_root, 'INSTALL.md')
-    assert os.path.exists(install_path), "INSTALL.md should exist"
+    app_init_path = os.path.join(project_root, 'karafan', 'App', '__init__.py')
+    assert os.path.exists(app_init_path), "karafan/App/__init__.py should exist"
 
 
 def test_example_usage_exists():

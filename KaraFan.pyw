@@ -48,7 +48,9 @@ except:
 # Mandatory to import Gui & App modules
 sys.path.insert(0, Project)
 
-import Gui.wx_Main, Gui.wx_Error
+import karafan.Gui.wx_Main as wx_Main
+import karafan.Gui.wx_Error as wx_Error
+Gui = type('Gui', (), {'wx_Main': wx_Main, 'wx_Error': wx_Error})()
 
 # Global ERROR handler
 def error_handler(exception, value, traceback):

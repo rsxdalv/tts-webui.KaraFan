@@ -66,9 +66,8 @@ Repository = "https://github.com/Captain-FLAM/KaraFan"
 Issues = "https://github.com/Captain-FLAM/KaraFan/issues"
 
 [tool.setuptools]
-py-modules = ["api"]
-packages = ["App", "Gui"]
+packages = ["karafan", "karafan.App", "karafan.Gui"]
 
 [tool.setuptools.package-data]
-"App" = ["*.yaml", "*.csv", "*.yml"]
-"Gui" = ["*.yaml", "*.csv", "*.yml"]
+"karafan.App" = ["*.yaml", "*.csv", "*.yml"]
+"karafan.Gui" = ["*.yaml", "*.csv", "*.yml"]

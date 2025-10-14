@@ -14,9 +14,10 @@ import numpy as np
 from typing import Dict, Union, Optional
 
 # Import the core modules
-import App.audio_utils
-import App.inference
-import App.settings
+from . import App
+from .App import audio_utils
+from .App import inference
+from .App import settings
 
 
 def separate_audio(
@@ -57,7 +58,7 @@ def separate_audio(
         if not os.path.exists(audio_input):
             raise FileNotFoundError(f"Audio file not found: {audio_input}")
         audio_file = audio_input
-        audio_data, sr = App.audio_utils.Load_Audio(audio_file, sample_rate)
+        audio_data, sr = audio_utils.Load_Audio(audio_file, sample_rate)
     elif isinstance(audio_input, np.ndarray):
         # Use provided numpy array
         audio_data = audio_input
@@ -132,7 +133,7 @@ def separate_audio(
     
     # Initialize the separation model
     try:
-        model = App.inference.MusicSeparationModel(params, config, wxForm)
+        model = inference.MusicSeparationModel(params, config, wxForm)
         
         # Run separation
         model.SEPARATE(audio_file, BATCH_MODE=False)
@@ -159,15 +160,15 @@ def separate_audio(
         result = {}
         
         if vocal_file and os.path.exists(vocal_file):
-            vocals, _ = App.audio_utils.Load_Audio(vocal_file, sample_rate)
+            vocals, _ = audio_utils.Load_Audio(vocal_file, sample_rate)
             result['vocals'] = vocals
         
         if music_file and os.path.exists(music_file):
-            music, _ = App.audio_utils.Load_Audio(music_file, sample_rate)
+            music, _ = audio_utils.Load_Audio(music_file, sample_rate)
             result['music'] = music
         
         if normalized_file and os.path.exists(normalized_file):
-            normalized, _ = App.audio_utils.Load_Audio(normalized_file, sample_rate)
+            normalized, _ = audio_utils.Load_Audio(normalized_file, sample_rate)
             result['normalized'] = normalized
         else:
             # If normalized file doesn't exist, use the original audio data

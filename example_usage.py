@@ -6,7 +6,7 @@ This script demonstrates how to use the KaraFan API to separate audio into
 vocals and instrumental tracks.
 """
 
-from api import separate_audio, extract_vocals, extract_music
+from karafan.api import separate_audio, extract_vocals, extract_music
 import numpy as np
 
 def example_from_file():
@@ -120,7 +120,7 @@ if __name__ == "__main__":
     print("Note: Uncomment the examples above and provide valid audio file paths to test.")
     print()
     print("Quick start:")
-    print("  from api import separate_audio")
+    print("  from karafan.api import separate_audio")
     print("  result = separate_audio('your_audio.mp3')")
     print("  vocals = result['vocals']")
     print("  music = result['music']")

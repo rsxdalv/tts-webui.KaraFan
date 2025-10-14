@@ -5,7 +5,15 @@
 
 import os, sys, csv, platform, threading, wx
 
-import App.settings, Gui.wx_GPUtil, Gui.wx_Progress, Gui.wx_Window, Gui.wx_Error
+from .. import App, Gui
+from ..App import settings as App_settings
+from . import wx_GPUtil as Gui_wx_GPUtil, wx_Progress as Gui_wx_Progress, wx_Window as Gui_wx_Window, wx_Error as Gui_wx_Error
+# Create namespaces for compatibility
+App.settings = App_settings
+Gui.wx_GPUtil = Gui_wx_GPUtil
+Gui.wx_Progress = Gui_wx_Progress
+Gui.wx_Window = Gui_wx_Window
+Gui.wx_Error = Gui_wx_Error
 
 # Forbidden to change !!
 Btn_background = wx.Colour(13, 138, 240)   # Blue

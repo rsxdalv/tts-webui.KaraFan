@@ -23,7 +23,13 @@ try:
 except:
 	pass
 
-import App.settings, App.audio_utils, App.compare, App.tfc_tdf
+from .. import App
+from . import settings as App_settings, audio_utils as App_audio_utils, compare as App_compare, tfc_tdf as App_tfc_tdf
+# Create App namespace for compatibility
+App.settings = App_settings
+App.audio_utils = App_audio_utils
+App.compare = App_compare
+App.tfc_tdf = App_tfc_tdf
 
 wxForm = None
 isColab = False
