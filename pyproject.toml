@@ -10,11 +10,11 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [
-    {name = "Captain FLAM", email = ""},
-    {name = "Jarredou", email = ""},
+    {name = "Captain FLAM"},
+    {name = "Jarredou"},
 ]
 maintainers = [
-    {name = "Captain FLAM", email = ""},
+    {name = "Captain FLAM"},
 ]
 keywords = ["music", "separation", "audio", "karaoke", "vocal", "removal", "ai"]
 classifiers = [

@@ -25,6 +25,27 @@ You can join all of us on the **[Dedicated channel on Discord](https://discord.c
 - on **[Your PC](https://github.com/Captain-FLAM/KaraFan/wiki/%F0%9F%9A%80-Install-PC-devs)** for Developers
 - &nbsp;in **[Google Colab](https://github.com/Captain-FLAM/KaraFan/wiki/%F0%9F%9A%80-Install-Colab)**
 
+## 📦 Python Package Installation
+
+KaraFan can now be installed as a standard Python package:
+
+```bash
+pip install -e .
+```
+
+See [INSTALL.md](INSTALL.md) for detailed installation instructions and API usage examples.
+
+### Quick API Example
+
+```python
+import karafan
+
+# Separate audio into vocals and music
+result = karafan.separate_audio("your_song.mp3")
+vocals = result["vocals"]  # numpy array
+music = result["music"]    # numpy array
+```
+
 # 📖 Table of Contents
 
 - 🔥 [Introduction](#-introduction)
