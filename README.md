@@ -38,10 +38,10 @@ See [INSTALL.md](INSTALL.md) for detailed installation instructions and API usag
 ### Quick API Example
 
 ```python
-import karafan
+from api import separate_audio
 
 # Separate audio into vocals and music
-result = karafan.separate_audio("your_song.mp3")
+result = separate_audio("your_song.mp3")
 vocals = result["vocals"]  # numpy array
 music = result["music"]    # numpy array
 ```

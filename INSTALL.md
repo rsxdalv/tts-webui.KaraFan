@@ -44,18 +44,18 @@ This will install testing dependencies (pytest, pytest-cov).
 Once installed, you can import and use KaraFan in your Python code:
 
 ```python
-import karafan
+from api import separate_audio, extract_vocals, extract_music
 
 # Separate audio from a file
-result = karafan.separate_audio("path/to/audio.mp3")
+result = separate_audio("path/to/audio.mp3")
 
 # Access the separated tracks
 vocals = result["vocals"]  # numpy array with vocal track
 music = result["music"]    # numpy array with instrumental track
 
 # Or use convenience functions
-vocals = karafan.extract_vocals("path/to/audio.mp3")
-music = karafan.extract_music("path/to/audio.mp3")
+vocals = extract_vocals("path/to/audio.mp3")
+music = extract_music("path/to/audio.mp3")
 ```
 
 ### API Reference
@@ -78,15 +78,17 @@ Separate audio into vocals and instrumental tracks.
 
 **Example:**
 ```python
+from api import separate_audio
+
 # From file
-result = karafan.separate_audio("song.mp3")
+result = separate_audio("song.mp3")
 vocals = result["vocals"]
 music = result["music"]
 
 # From numpy array
 import numpy as np
 audio_data = np.random.randn(2, 44100)  # 1 second of stereo audio
-result = karafan.separate_audio(audio_data, sample_rate=44100)
+result = separate_audio(audio_data, sample_rate=44100)
 ```
 
 #### `extract_vocals(audio_input, **kwargs)`

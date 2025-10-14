@@ -7,18 +7,10 @@ https://github.com/Captain-FLAM/KaraFan
 
 __version__ = "5.4.0"
 
-# Import the API functions for easy access
-from .api import (
-    separate_audio,
-    separate,
-    extract_vocals,
-    extract_music,
-)
+# Note: API functions are available via:
+#   from api import separate_audio, separate, extract_vocals, extract_music
+# Or after installation:
+#   import karafan
+#   karafan.separate_audio(...)
 
-__all__ = [
-    'separate_audio',
-    'separate',
-    'extract_vocals',
-    'extract_music',
-    '__version__',
-]
+__all__ = ['__version__']

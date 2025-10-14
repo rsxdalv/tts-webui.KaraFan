@@ -6,7 +6,7 @@ This script demonstrates how to use the KaraFan API to separate audio into
 vocals and instrumental tracks.
 """
 
-import karafan
+from api import separate_audio, extract_vocals, extract_music
 import numpy as np
 
 def example_from_file():
@@ -15,7 +15,7 @@ def example_from_file():
     print("-" * 50)
     
     # Separate audio file
-    result = karafan.separate_audio("path/to/your/audio.mp3")
+    result = separate_audio("path/to/your/audio.mp3")
     
     # Access the separated tracks
     vocals = result["vocals"]
@@ -36,7 +36,7 @@ def example_from_numpy():
     audio_data = np.random.randn(2, int(sample_rate * duration))
     
     # Separate the audio
-    result = karafan.separate_audio(audio_data, sample_rate=sample_rate)
+    result = separate_audio(audio_data, sample_rate=sample_rate)
     
     print(f"Input shape: {audio_data.shape}")
     print(f"Vocals shape: {result['vocals'].shape}")
@@ -49,11 +49,11 @@ def example_convenience_functions():
     print("-" * 50)
     
     # Extract only vocals
-    vocals = karafan.extract_vocals("path/to/your/audio.mp3")
+    vocals = extract_vocals("path/to/your/audio.mp3")
     print(f"Extracted vocals shape: {vocals.shape}")
     
     # Extract only music
-    music = karafan.extract_music("path/to/your/audio.mp3")
+    music = extract_music("path/to/your/audio.mp3")
     print(f"Extracted music shape: {music.shape}")
     print()
 
@@ -74,7 +74,7 @@ def example_with_custom_config():
     }
     
     # Separate with custom config
-    result = karafan.separate_audio(
+    result = separate_audio(
         "path/to/your/audio.mp3",
         config=config
     )
@@ -91,7 +91,7 @@ def example_save_to_file():
     import soundfile as sf
     
     # Separate audio
-    result = karafan.separate_audio("path/to/your/audio.mp3")
+    result = separate_audio("path/to/your/audio.mp3")
     
     # Save vocals to file
     sf.write("vocals.wav", result["vocals"].T, 44100)
@@ -120,6 +120,7 @@ if __name__ == "__main__":
     print("Note: Uncomment the examples above and provide valid audio file paths to test.")
     print()
     print("Quick start:")
-    print("  result = karafan.separate_audio('your_audio.mp3')")
+    print("  from api import separate_audio")
+    print("  result = separate_audio('your_audio.mp3')")
     print("  vocals = result['vocals']")
     print("  music = result['music']")
