@@ -48,26 +48,24 @@ except:
 # Mandatory to import Gui & App modules
 sys.path.insert(0, Project)
 
-import karafan.Gui.wx_Main as wx_Main
-import karafan.Gui.wx_Error as wx_Error
-Gui = type('Gui', (), {'wx_Main': wx_Main, 'wx_Error': wx_Error})()
+from karafan.Gui import wx_Main, wx_Error
 
 # Global ERROR handler
 def error_handler(exception, value, traceback):
 	if exception.__name__ == "SystemError":
-		Gui.wx_Error.Report(f"{exception.__name__} : {value}", traceback, None)
+		wx_Error.Report(f"{exception.__name__} : {value}", traceback, None)
 	else:
-		Gui.wx_Error.Report(f"{exception.__name__} : {value}", traceback, (value.obj if hasattr(value, "obj") else None))
+		wx_Error.Report(f"{exception.__name__} : {value}", traceback, (value.obj if hasattr(value, "obj") else None))
 
 sys.excepthook = error_handler
 
 frame = None
 try:
 	app = wx.App(False, useBestVisual=True)
-	frame = Gui.wx_Main.KaraFanForm(None, {'Gdrive': Gdrive, 'Project': Project, 'isColab': False})
+	frame = wx_Main.KaraFanForm(None, {'Gdrive': Gdrive, 'Project': Project, 'isColab': False})
 	frame.Show()
 	app.MainLoop()
 	gc.collect()
 	
 except Exception as e:
-	Gui.wx_Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2], frame)
+	wx_Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2], frame)

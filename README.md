@@ -25,24 +25,30 @@ You can join all of us on the **[Dedicated channel on Discord](https://discord.c
 - on **[Your PC](https://github.com/Captain-FLAM/KaraFan/wiki/%F0%9F%9A%80-Install-PC-devs)** for Developers
 - &nbsp;in **[Google Colab](https://github.com/Captain-FLAM/KaraFan/wiki/%F0%9F%9A%80-Install-Colab)**
 
-## 📦 Python Package Installation
-
-KaraFan can now be installed as a standard Python package:
+## 📦 Python Package (no GUI)
 
 ```bash
-pip install -e .
+pip install git+https://github.com/rsxdalv/tts-webui.KaraFan   # Python 3.10+
 ```
 
-### Quick API Example
+> On Windows / Linux with an NVIDIA GPU, install a **CUDA build of PyTorch first** (see [pytorch.org](https://pytorch.org/get-started/locally/)) :
+> a plain `pip install torch` on Windows gives the CPU-only build. The GUI needs `pip install "karafan[gui]"` too.
 
 ```python
 from karafan.api import separate_audio
 
-# Separate audio into vocals and music
-result = separate_audio("your_song.mp3")
-vocals = result["vocals"]  # numpy array
-music = result["music"]    # numpy array
+result = separate_audio("your_song.mp3")   # file path, or a numpy array (+ sample_rate=...)
+result["vocals"]       # float32 numpy array, shape (2, samples), 44100 Hz
+result["music"]        # idem
+result["sample_rate"]  # 44100
 ```
+
+- Nothing is written to disk : results are returned in memory. The AI models (~450 MB for the default) are downloaded
+  on first use into `~/.cache/karafan/models` (`%LOCALAPPDATA%\karafan\models` on Windows) - change it with
+  `models_dir=...` or `KARAFAN_MODELS_DIR`.
+- Quality / speed : `config={"OPTIONS": {"speed": "Fast"}}`, `preset=0..4`, other models : see `available_models()`
+  and [`example_usage.py`](example_usage.py). Progress : `progress=callback(done, total, unit)`. Logs : logger `karafan`.
+- Tests : `pip install -e ".[dev]" && pytest` (fast, no model). With the real models : `KARAFAN_RUN_SLOW=1 pytest tests/test_real_models.py -s`.
 
 # 📖 Table of Contents
 

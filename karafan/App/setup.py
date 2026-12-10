@@ -47,7 +47,7 @@ def Install(params):
 	Check_dependencies()
 	
 	# Get local version
-	with open(os.path.join(Project, "App", "__init__.py"), "r") as version_file:
+	with open(os.path.join(Project, "karafan", "App", "__init__.py"), "r") as version_file:
 		Version = version_file.readline().replace("# Version", "").strip()
 
 	# Auto-Magic update !

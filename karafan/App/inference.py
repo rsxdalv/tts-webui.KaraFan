@@ -23,17 +23,22 @@ try:
 except:
 	pass
 
-from .. import App
-from . import settings as App_settings, audio_utils as App_audio_utils, compare as App_compare, tfc_tdf as App_tfc_tdf
-# Create App namespace for compatibility
-App.settings = App_settings
-App.audio_utils = App_audio_utils
-App.compare = App_compare
-App.tfc_tdf = App_tfc_tdf
+from . import DATA_DIR, audio_utils, compare, tfc_tdf
 
 wxForm = None
 isColab = False
 KILL_on_END = False
+
+
+class KaraFanError(RuntimeError):
+	"""Raised when a model can't be downloaded / loaded, or processing fails."""
+
+
+class NullProgress:
+	"""Progress bar that does nothing (used when there is no GUI)."""
+	def reset(self, total, unit = "Pass"):  pass
+	def update(self, increment = 1):  pass
+
 
 def demix_mdxv3(mix, model, device, config, overlap_MDX23, Progress):
 		
@@ -125,6 +130,7 @@ def demix_base(mix, device, model, infer_session):
 	except Exception as e:
 		print("\n\nError in demix_base() with Torch : ", e)
 		Exit()
+		raise KaraFanError(f"Error in demix_base() : {e}") from e
 
 	return np.array(sources)
 
@@ -135,8 +141,8 @@ class MusicSeparationModel:
 
 		self.wxForm		= wxForm
 		self.Gdrive		= params['Gdrive']
-		self.CONSOLE	= params['CONSOLE']
-		self.Progress	= params['Progress']
+		self.CONSOLE	= params.get('CONSOLE')
+		self.Progress	= params.get('Progress') or NullProgress()
 
 		self.output_format		= config['AUDIO']['output_format']
 		# Integers
@@ -153,14 +159,14 @@ class MusicSeparationModel:
 
 		self.output = os.path.join(self.Gdrive, config['AUDIO']['output'])
 		
-		if params['isColab']:
+		if params.get('isColab'):
 			self.ffmpeg = "/bin/ffmpeg"
 		else:
 			self.ffmpeg = os.path.join(params['Gdrive'], "KaraFan_user", "ffmpeg") + (".exe" if platform.system() == 'Windows' else "")
 		
 		if torch.cuda.is_available():
 			self.GPU_device = 'cuda:0'
-			self.providers = ["CUDAExecutionProvider"]
+			self.providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]  # CPU = fallback if ONNX can't load CUDA
 
 			if wxForm is None: # for Jupyter Notebook
 				print('<div style="font-size:18px;color:#00b32d;"><b>It\'s OK -> GPU is used for processing !!</b></div>')
@@ -180,7 +186,7 @@ class MusicSeparationModel:
 		
 		# MDX23C 8K
 		self.MDX23_overlap = 1
-		with open(os.path.join(params['Project'], "Data", "model_2_stem_full_band_8k.yaml")) as file:
+		with open(os.path.join(DATA_DIR, "model_2_stem_full_band_8k.yaml")) as file:
 			self.MDX23_config = ConfigDict(yaml.load(file, Loader=yaml.FullLoader))
 
 		# Set BigShifts from Speed option
@@ -222,7 +228,7 @@ class MusicSeparationModel:
 		self.MDX = {}
 
 		# Load Models parameters
-		with open(os.path.join(params['Project'], "Data", "Models.csv")) as csvfile:
+		with open(os.path.join(DATA_DIR, "Models.csv")) as csvfile:
 			reader = csv.DictReader(csvfile, quoting=csv.QUOTE_ALL)
 			for row in reader:
 				# ignore "Other" stems for now !
@@ -256,7 +262,9 @@ class MusicSeparationModel:
 					self.models['remove_music'].append(row)
 					
 		# Download Models to :
-		models_path	= os.path.join(self.Gdrive, "KaraFan_user", "Models")
+		# (the GUI uses "KaraFan_user/Models", the API can choose any folder with params['models_path'])
+		models_path	= params.get('models_path') or os.path.join(self.Gdrive, "KaraFan_user", "Models")
+		os.makedirs(models_path, exist_ok = True)
 
 		for stem in self.models:
 			for model in self.models[stem]:				
@@ -342,14 +350,14 @@ class MusicSeparationModel:
 		print("Go with : <b>" + name + "</b>")
 
 		# Function checks if user's file is Bad encoded, then Resample to 44.1 Khz if needed
-		original_audio, self.sample_rate = App.audio_utils.Load_Audio(audio_file, 44100, self.ffmpeg, self.song_output_path)
+		original_audio, self.sample_rate = audio_utils.Load_Audio(audio_file, 44100, self.ffmpeg, self.song_output_path)
 
 		if original_audio is None:
 			print("► Error : Can't correct your audio file !")  # Too much Corrupted file !
 			return
 		
 		# TODO : Get the cut-off frequency of the input audio
-		# self.original_cutoff = App.audio_utils.Find_Cut_OFF(original_audio, self.sample_rate)
+		# self.original_cutoff = audio_utils.Find_Cut_OFF(original_audio, self.sample_rate)
 		
 		self.original_cutoff = self.sample_rate // 2
 		
@@ -357,12 +365,61 @@ class MusicSeparationModel:
 		
 		# ****  START PROCESSING  ****
 
+		self._process(original_audio)
+
+		print('<b>--> Processing DONE !</b>')
+
+		# # Clear screen between each song
+		# if self.BATCH_MODE and not self.DEBUG:
+		# 	if self.wxForm == None:
+		# 		self.CONSOLE.clear_output()  # ipywidgets (for Colab)
+		# 	else:
+		# 		# Get <body> tag content first
+		# 		body = regex.findall(r"<body(.*?)>", self.CONSOLE.GetPage())[0]
+		# 		self.CONSOLE.SetPage('<body' + body + '></body>')  # wxwidgets
+		
+		elapsed_time = time.time() - start_time
+		elapsed_time = f"Elapsed Time for <b>{name}</b> : {time.strftime('%H:%M:%S', time.gmtime(elapsed_time))} sec.<br>"
+		print(elapsed_time)
+
+		if self.SDR_Testing:
+			elapsed_time = regex.sub(r"<.*?>", "", elapsed_time)   # Remove HTML tags
+			print("----------------------------------------")
+			compare.SDR(self.song_output_path, self.output_format, self.Gdrive, elapsed_time)
+		
+
+	def Separate_Audio(self, audio, sample_rate = 44100):
+		"""
+		Separate an audio array (shape [2, samples], float, 44100 Hz) IN MEMORY.
+		Nothing is written to disk and nothing is reloaded : this is the entry point for the API.
+
+		Return : (normalized, vocals, music) - 3 numpy arrays, shape [2, samples].
+		"""
+		if sample_rate != 44100:  raise ValueError("MDX models work at 44100 Hz : resample your audio first.")
+
+		self.SDR_Testing = False;  self.Denoise = True;  self.BATCH_MODE = False
+		self.song_output_path = None  # --> disables all reading / writing of intermediate files
+		self.sample_rate = sample_rate
+		self.original_cutoff = self.sample_rate // 2
+
+		self.Progress.reset(0, unit="Pass")
+
+		return self._process(audio)
+
+	def _process(self, original_audio):
+		"""
+		The magic recipe itself, shared by the GUI (SEPARATE, with files) and the API (Separate_Audio, in memory).
+		Intermediate files are saved only if "self.song_output_path" is set.
+
+		Return : (normalized, vocals, music)
+		"""
+
 		if self.normalize < 0:
 			normalized = self.Check_Already_Processed(0)
 
 			if normalized is None:
 				print(f"► Normalizing audio : {self.normalize} dB")
-				normalized = App.audio_utils.Normalize(original_audio, self.normalize)
+				normalized = audio_utils.Normalize(original_audio, self.normalize)
 
 				self.Save_Audio(0, normalized)
 		else:
@@ -387,7 +444,7 @@ class MusicSeparationModel:
 				music_ensemble = music_extracts[0]
 			else:
 				print("► Make Ensemble Music")
-				music_ensemble = App.audio_utils.Make_Ensemble('Max', music_extracts)  # Algorithm ?
+				music_ensemble = audio_utils.Make_Ensemble('Max', music_extracts)  # Algorithm ?
 
 				del music_extracts;  gc.collect()
 		
@@ -409,7 +466,7 @@ class MusicSeparationModel:
 			vocal_ensemble = vocal_extracts[0]
 		else:
 			print("► Make Ensemble Vocals")
-			vocal_ensemble = App.audio_utils.Make_Ensemble('Max', vocal_extracts)  # MAX and not average, because it's Vocals !!
+			vocal_ensemble = audio_utils.Make_Ensemble('Max', vocal_extracts)  # MAX and not average, because it's Vocals !!
 
 			del vocal_extracts;  gc.collect()
 		
@@ -434,7 +491,7 @@ class MusicSeparationModel:
 			else:
 				print("► Make Ensemble Music Bleedings")
 				
-				bleed_ensemble = App.audio_utils.Make_Ensemble('Max', bleed_extracts)
+				bleed_ensemble = audio_utils.Make_Ensemble('Max', bleed_extracts)
 				
 			vocal_final = vocal_ensemble - bleed_ensemble
 
@@ -445,13 +502,13 @@ class MusicSeparationModel:
 		print(f"► Apply High {self.high_pass} Hz & Low {self.low_pass /1000:.1f} KHz Pass on Vocals")
 
 		if self.high_pass > 0:
-			vocal_final = App.audio_utils.Pass_filter('highpass', self.high_pass, vocal_final, self.sample_rate, order = 16)
+			vocal_final = audio_utils.Pass_filter('highpass', self.high_pass, vocal_final, self.sample_rate, order = 16)
 
 		if self.low_pass < 22000:
 			if self.low_pass > 17000:
-				vocal_final = App.audio_utils.Pass_filter('lowpass', self.low_pass, vocal_final, self.sample_rate, order = 16)
+				vocal_final = audio_utils.Pass_filter('lowpass', self.low_pass, vocal_final, self.sample_rate, order = 16)
 			else:
-				vocal_final = App.audio_utils.Pass_filter('lowpass', self.low_pass, vocal_final, self.sample_rate, order = 8)
+				vocal_final = audio_utils.Pass_filter('lowpass', self.low_pass, vocal_final, self.sample_rate, order = 8)
 		
 		# 5 - Get Music by subtracting Vocals from original audio (for instrumental not captured by MDX models)
 		
@@ -482,7 +539,7 @@ class MusicSeparationModel:
 			if len(bleed_extracts) == 1:
 				bleed_ensemble = bleed_extracts[0]
 			else:
-				bleed_ensemble = App.audio_utils.Make_Ensemble('Max', bleed_extracts)
+				bleed_ensemble = audio_utils.Make_Ensemble('Max', bleed_extracts)
 				
 			# B - Remove Music bleedings
 
@@ -500,7 +557,7 @@ class MusicSeparationModel:
 				if len(music_extracts) == 1:
 					bleed_ensemble = bleed_ensemble - music_extracts[0]
 				else:
-					bleed_ensemble = bleed_ensemble - App.audio_utils.Make_Ensemble('Max', music_extracts)  # Algorithm ?
+					bleed_ensemble = bleed_ensemble - audio_utils.Make_Ensemble('Max', music_extracts)  # Algorithm ?
 
 			music_final = music_sub - bleed_ensemble
 
@@ -511,43 +568,23 @@ class MusicSeparationModel:
 		print("► Save Vocals FINAL !")
 
 		# Apply Infra Bass filter
-		if self.infra_bass:  vocal_final = App.audio_utils.Pass_filter('highpass', 18, vocal_final, self.sample_rate, order = 100)
+		if self.infra_bass:  vocal_final = audio_utils.Pass_filter('highpass', 18, vocal_final, self.sample_rate, order = 100)
 
 		# Apply silence filter
-		if self.silent < 0:  vocal_final = App.audio_utils.Silent(vocal_final, self.sample_rate, self.silent)
+		if self.silent < 0:  vocal_final = audio_utils.Silent(vocal_final, self.sample_rate, self.silent)
 
 		self.Save_Audio(6, vocal_final)
 
 		print("► Save Music FINAL !")
 		
 		# Apply Infra Bass filter
-		if self.infra_bass:  music_final = App.audio_utils.Pass_filter('highpass', 18, music_final, self.sample_rate, order = 100)
+		if self.infra_bass:  music_final = audio_utils.Pass_filter('highpass', 18, music_final, self.sample_rate, order = 100)
 
 		# Apply silence filter
-		if self.silent < 0:  music_final = App.audio_utils.Silent(music_final, self.sample_rate, self.silent)
+		if self.silent < 0:  music_final = audio_utils.Silent(music_final, self.sample_rate, self.silent)
 
 		self.Save_Audio(7, music_final)
-
-		print('<b>--> Processing DONE !</b>')
-
-		# # Clear screen between each song
-		# if self.BATCH_MODE and not self.DEBUG:
-		# 	if self.wxForm == None:
-		# 		self.CONSOLE.clear_output()  # ipywidgets (for Colab)
-		# 	else:
-		# 		# Get <body> tag content first
-		# 		body = regex.findall(r"<body(.*?)>", self.CONSOLE.GetPage())[0]
-		# 		self.CONSOLE.SetPage('<body' + body + '></body>')  # wxwidgets
-		
-		elapsed_time = time.time() - start_time
-		elapsed_time = f"Elapsed Time for <b>{name}</b> : {time.strftime('%H:%M:%S', time.gmtime(elapsed_time))} sec.<br>"
-		print(elapsed_time)
-
-		if self.SDR_Testing:
-			elapsed_time = regex.sub(r"<.*?>", "", elapsed_time)   # Remove HTML tags
-			print("----------------------------------------")
-			App.compare.SDR(self.song_output_path, self.output_format, self.Gdrive, elapsed_time)
-		
+		return normalized, vocal_final, music_final
 
 	def Extract_with_Model(self, type, audio, model):
 		"""
@@ -573,7 +610,7 @@ class MusicSeparationModel:
 		# ONLY 1 Pass, with MDX23C models !
 		if model['Stem'] == "BOTH":
 			device = torch.device(self.GPU_device)
-			mdx23 = App.tfc_tdf.TFC_TDF_net(self.MDX23_config)
+			mdx23 = tfc_tdf.TFC_TDF_net(self.MDX23_config)
 			mdx23.load_state_dict( torch.load(model['PATH'], map_location = device) )
 			mdx23 = mdx23.to(device)
 			mdx23.eval()
@@ -632,10 +669,10 @@ class MusicSeparationModel:
 					# 
 					delta = 810 if type == 'Vocal' else 1220 # Hz
 
-					audio_SRS = App.audio_utils.Change_sample_rate(audio, 'DOWN', self.original_cutoff, model['Cut_OFF'] + delta)
+					audio_SRS = audio_utils.Change_sample_rate(audio, 'DOWN', self.original_cutoff, model['Cut_OFF'] + delta)
 					
 					# Limit audio to the same frequency cut-off than MDX model : To avoid SRS noise !! (That helps a little bit)
-					audio_SRS = App.audio_utils.Pass_filter('lowpass', model['Cut_OFF'], audio_SRS, self.sample_rate, order = 100)
+					audio_SRS = audio_utils.Pass_filter('lowpass', model['Cut_OFF'], audio_SRS, self.sample_rate, order = 100)
 
 					# DEBUG
 					# self.Save_Audio(type + " - SRS REAL - High", audio_SRS)
@@ -643,22 +680,22 @@ class MusicSeparationModel:
 					if self.Denoise:
 						print(f"{text} -> SRS High ({bigshifts} pass)")
 						
-						source_SRS = 0.5 * App.audio_utils.Change_sample_rate(
+						source_SRS = 0.5 * audio_utils.Change_sample_rate(
 							-self.demix_full(-audio_SRS, mdx_model, inference, bigshifts, 1)[0], 'UP', self.original_cutoff, model['Cut_OFF'] + delta)
 						
-						source_SRS += 0.5 * App.audio_utils.Change_sample_rate(
+						source_SRS += 0.5 * audio_utils.Change_sample_rate(
 							self.demix_full( audio_SRS, mdx_model, inference, bigshifts, 2)[0], 'UP', self.original_cutoff, model['Cut_OFF'] + delta)
 					else:
 						# ONLY 1 Pass, for testing purposes
 						print(f"{text} -> SRS High ({bigshifts} pass) - <b>NO Denoise !</b>")
-						source_SRS = App.audio_utils.Change_sample_rate(
+						source_SRS = audio_utils.Change_sample_rate(
 							self.demix_full( audio_SRS, mdx_model, inference, bigshifts, 0)[0], 'UP', self.original_cutoff, model['Cut_OFF'] + delta)
 
 					# Check if source_SRS is same size than source
 					source_SRS = librosa.util.fix_length(source_SRS, size = source.shape[-1])
 
 					if type == 'Vocal':
-						source = App.audio_utils.Make_Ensemble('Max', [source, source_SRS])
+						source = audio_utils.Make_Ensemble('Max', [source, source_SRS])
 					else:
 						# OLD formula --> from Jarredou
 						
@@ -670,8 +707,8 @@ class MusicSeparationModel:
 						# cut_freq = 14400 # Hz
 						# # cut_freq = 7500 # Hz
 						# # if model['Name'] == "Kim Instrum":  cut_freq = 12000 # Hz
-						source = App.audio_utils.Linkwitz_Riley_filter('lowpass',  16000, source,     self.sample_rate, order=12) + \
-								App.audio_utils.Linkwitz_Riley_filter('highpass', 16000, source_SRS, self.sample_rate, order=12)
+						source = audio_utils.Linkwitz_Riley_filter('lowpass',  16000, source,     self.sample_rate, order=12) + \
+								audio_utils.Linkwitz_Riley_filter('highpass', 16000, source_SRS, self.sample_rate, order=12)
 
 					# # new multiband ensemble
 					# vocals_low = lr_filter((weights[0] * vocals_mdxb1.T + weights[1] * vocals3.T + weights[2] * vocals_mdxb2.T) / weights.sum(), 12000, 'lowpass', order=12)
@@ -687,10 +724,10 @@ class MusicSeparationModel:
 					
 					cut_freq = 18550 # Hz
 
-					audio_SRS = App.audio_utils.Change_sample_rate(audio, 'UP', self.original_cutoff, cut_freq)
+					audio_SRS = audio_utils.Change_sample_rate(audio, 'UP', self.original_cutoff, cut_freq)
 					
 					# Limit audio to frequency cut-off (That helps a little bit)
-					audio_SRS = App.audio_utils.Pass_filter('lowpass', model['Cut_OFF'], audio_SRS, self.sample_rate, order = 100)
+					audio_SRS = audio_utils.Pass_filter('lowpass', model['Cut_OFF'], audio_SRS, self.sample_rate, order = 100)
 
 					# DEBUG
 					# self.Save_Audio(type + " - SRS REAL - Low", audio_SRS)
@@ -699,20 +736,20 @@ class MusicSeparationModel:
 					if self.Denoise:
 						print(f"{text} -> SRS Low (1 pass)")
 						
-						source_SRS = 0.5 * App.audio_utils.Change_sample_rate(
+						source_SRS = 0.5 * audio_utils.Change_sample_rate(
 							-self.demix_full(-audio_SRS, mdx_model, inference, 1, 1)[0], 'DOWN', self.original_cutoff, cut_freq)
 
-						source_SRS += 0.5 * App.audio_utils.Change_sample_rate(
+						source_SRS += 0.5 * audio_utils.Change_sample_rate(
 							self.demix_full( audio_SRS, mdx_model, inference, 1, 2)[0], 'DOWN', self.original_cutoff, cut_freq)
 					else:
 						print(f"{text} -> SRS Low (1 pass) - <b>NO Denoise !</b>")
-						source_SRS = App.audio_utils.Change_sample_rate(
+						source_SRS = audio_utils.Change_sample_rate(
 							self.demix_full( audio_SRS, mdx_model, inference, 1, 0)[0], 'DOWN', self.original_cutoff, cut_freq)
 
 					# Check if source_SRS is same size than source
 					source_SRS = librosa.util.fix_length(source_SRS, size = source.shape[-1])
 
-					source = App.audio_utils.Make_Ensemble('Max', [source, source_SRS])
+					source = audio_utils.Make_Ensemble('Max', [source, source_SRS])
 
 					del audio_SRS; del source_SRS; gc.collect()
 
@@ -721,7 +758,7 @@ class MusicSeparationModel:
 		source = source * model['Compensation']  # Volume Compensation
 
 		# TODO
-		# source = App.audio_utils.Remove_High_freq_Noise(source, model['Cut_OFF'])
+		# source = audio_utils.Remove_High_freq_Noise(source, model['Cut_OFF'])
 
 		return source
 	
@@ -730,11 +767,11 @@ class MusicSeparationModel:
 		name = model['Name']
 		if name not in self.MDX:
 			self.MDX[name] = {}
-			self.MDX[name]['model'] = App.tfc_tdf.Conv_TDF_net_trim_model(self.GPU_device, '', 11, model)  # can use '*' to get 4 stems ??
+			self.MDX[name]['model'] = tfc_tdf.Conv_TDF_net_trim_model(self.GPU_device, '', 11, model)  # can use '*' to get 4 stems ??
 			self.MDX[name]['inference'] = ort.InferenceSession(
 				model['PATH'],
 				providers = self.providers,
-				provider_options = [{"device_id": 0}]
+				provider_options = [{"device_id": 0} if p == "CUDAExecutionProvider" else {} for p in self.providers] if self.providers else None
 			)
 	
 	def Kill_MDX(self, model_name):
@@ -764,7 +801,7 @@ class MusicSeparationModel:
 		Key :
 			index of AudioFiles list or "str" (direct filename for test mode)
 		"""
-		if not self.GOD_MODE or key not in self.AudioFiles_Debug:  return None
+		if self.song_output_path is None or not self.GOD_MODE or key not in self.AudioFiles_Debug:  return None
 
 		filename = self.AudioFiles[key]
 		if self.DEBUG:  filename = f"{key} - {filename}"
@@ -781,7 +818,7 @@ class MusicSeparationModel:
 		if os.path.isfile(file):
 			
 			print(filename + " --> Loading ...")
-			audio, _ = App.audio_utils.Load_Audio(file, self.sample_rate)
+			audio, _ = audio_utils.Load_Audio(file, self.sample_rate)
 			
 			return audio
 		
@@ -793,6 +830,9 @@ class MusicSeparationModel:
 		if Key is a string, it will force saving !
 		"""
 		
+		# API mode : in memory only
+		if self.song_output_path is None:  return
+
 		# Save only mandatory files if not in DEBUG mode
 		if type(key) is int:
 			if self.DEBUG:
@@ -810,7 +850,7 @@ class MusicSeparationModel:
 
 		file = os.path.join(self.song_output_path, filename)
 		
-		App.audio_utils.Save_Audio(file, audio, self.sample_rate, self.output_format, self.original_cutoff, self.ffmpeg)
+		audio_utils.Save_Audio(file, audio, self.sample_rate, self.output_format, self.original_cutoff, self.ffmpeg)
 
 	
 	def demix_full(self, mix, use_model, infer_session, bigshifts, pass_number = 0):
@@ -877,32 +917,32 @@ def Download_Model(model, models_path, PROGRESS = None):
 	filename	= regex.sub(r"^(UVR-MDX-NET-|UVR_MDXNET_|\d_)*", "", repo_file)
 	file_path	= os.path.join(models_path, filename)
 
+	if PROGRESS is None:  PROGRESS = NullProgress()
+
 	if not os.path.isfile(file_path):
 		print(f'Downloading model : "{name}" ...')
 
 		remote_url = 'https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/' + repo_file
+		temp_path  = file_path + ".part"  # Never leave a truncated model under its final name
 		try:
-			response = requests.get(remote_url, stream=True)
+			response = requests.get(remote_url, stream = True, timeout = (15, 120))
 			response.raise_for_status()  # Raise an exception in case of HTTP error code
 			
-			if response.status_code == 200:
-				
-				total_size = int(response.headers.get('content-length', 0)) // 1048576  # MB
-				PROGRESS.reset(total_size, unit="MB")
-				
-				with open(file_path, 'wb') as file:
+			total_size = int(response.headers.get('content-length', 0)) // 1048576  # MB
+			PROGRESS.reset(max(total_size, 1), unit="MB")
+			
+			with open(temp_path, 'wb') as file:
+				for data in response.iter_content(chunk_size=1048576):
+					PROGRESS.update()
+					file.write(data)
 
-					for data in response.iter_content(chunk_size=1048576):
-						PROGRESS.update()
-						file.write(data)
-			else:
-				print(f'Download of model "{name}" FAILED !!')
-				Exit()
+			os.replace(temp_path, file_path)
 		
-		except (requests.exceptions.RequestException, requests.exceptions.ChunkedEncodingError) as e:
+		except (requests.exceptions.RequestException, OSError) as e:
 			print(f'Error during Downloading "{name}" !!\n\n{e}')
-			if os.path.exists(file_path):  os.remove(file_path)
+			if os.path.exists(temp_path):  os.remove(temp_path)
 			Exit()
+			raise KaraFanError(f'Download of model "{name}" FAILED : {e}') from e
 	
 	return file_path  # Path to this model
 
