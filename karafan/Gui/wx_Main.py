@@ -5,7 +5,9 @@
 
 import os, sys, csv, platform, threading, wx
 
-import App.settings, Gui.wx_GPUtil, Gui.wx_Progress, Gui.wx_Window, Gui.wx_Error
+from .. import App
+from ..App import DATA_DIR, settings as App_settings
+from . import wx_GPUtil, wx_Progress, wx_Window, wx_Error
 
 # Forbidden to change !!
 Btn_background = wx.Colour(13, 138, 240)   # Blue
@@ -31,10 +33,10 @@ def Set_Theme(container, back, fore, font = None):
 		or isinstance(control, wx.FlexGridSizer) or isinstance(control, wx.WrapSizer):
 			Set_Theme(control, back, fore, font)
 
-class KaraFanForm(Gui.wx_Window.Form):
+class KaraFanForm(wx_Window.Form):
 
 	def __init__(self, parent, params):
-		Gui.wx_Window.Form.__init__(self, parent)
+		wx_Window.Form.__init__(self, parent)
 
 		self.params = params
 		self.Gdrive = params['Gdrive']
@@ -49,14 +51,14 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.Btn_Start.SetFocus()
 
 		# Get local version
-		with open(os.path.join(params['Project'], "App", "__init__.py"), "r") as version_file:
+		with open(App.__file__, "r") as version_file:
 			Version = version_file.readline().replace("# Version", "").strip()
 
 		self.SetTitle("KaraFan - " + Version)
 		self.SetIcon(wx.Icon(icon_path + "KaraFan.ico", wx.BITMAP_TYPE_ICO))
 
 		# Get config values
-		self.config = App.settings.Load(self.Gdrive, False)
+		self.config = App_settings.Load(self.Gdrive, False)
 
 		self.Themes = {
 			"Dark": {
@@ -129,7 +131,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 
 		self.help_start	= '<body text="#000000" bgcolor="#ffffd2">'
 
-		GPU = Gui.wx_GPUtil.getGPUs()
+		GPU = wx_GPUtil.getGPUs()
 		if GPU:
 			self.GPU.SetForegroundColour(wx.Colour(0, 179, 45))
 			self.GPU.SetLabel(f"Using GPU ({(GPU[0].memoryTotal / 1024):.0f} GB) ►")  # Total amount of VRAM on the GPU (GB)
@@ -169,7 +171,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 
 		# Fill Models dropdowns
 		vocals = ["----"]; instru = ["----"]
-		with open(os.path.join(params['Project'], "Data", "Models.csv")) as csvfile:
+		with open(os.path.join(DATA_DIR, "Models.csv")) as csvfile:
 			reader = csv.DictReader(csvfile)
 			for row in reader:
 				if row['Use'] == "x":
@@ -183,9 +185,9 @@ class KaraFanForm(Gui.wx_Window.Form):
 
 		# Fill the Combo Boxes
 
-		for item in App.settings.Options['Normalize']:	self.normalize.Append(item[0], item[1])
-		for item in App.settings.Options['Format']:		self.output_format.Append(item[0], item[1])
-		for item in App.settings.Options['Silent']:		self.silent.Append(item[0], item[1])
+		for item in App_settings.Options['Normalize']:	self.normalize.Append(item[0], item[1])
+		for item in App_settings.Options['Format']:		self.output_format.Append(item[0], item[1])
+		for item in App_settings.Options['Silent']:		self.silent.Append(item[0], item[1])
 
 		if SYSTEM == "Darwin":  self.output_format.Delete(0)  # Remove "FLAC" option on Mac OSX
 
@@ -204,12 +206,12 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.output_path.SetValue(self.config['AUDIO']['output']) # Update HELP
 		self.infra_bass.Value = (self.config['AUDIO']['infra_bass'].lower() == "true")
 		
-		for index in range(len(App.settings.Options['Normalize'])):
-			if self.config['AUDIO']['normalize'] == App.settings.Options['Normalize'][index][1]:  self.normalize.SetSelection(index); break
-		for index in range(len(App.settings.Options['Format'])):
-			if self.config['AUDIO']['output_format'] == App.settings.Options['Format'][index][1]:  self.output_format.SetSelection(index); break
-		for index in range(len(App.settings.Options['Silent'])):
-			if self.config['AUDIO']['silent'] == App.settings.Options['Silent'][index][1]:  self.silent.SetSelection(index); break
+		for index in range(len(App_settings.Options['Normalize'])):
+			if self.config['AUDIO']['normalize'] == App_settings.Options['Normalize'][index][1]:  self.normalize.SetSelection(index); break
+		for index in range(len(App_settings.Options['Format'])):
+			if self.config['AUDIO']['output_format'] == App_settings.Options['Format'][index][1]:  self.output_format.SetSelection(index); break
+		for index in range(len(App_settings.Options['Silent'])):
+			if self.config['AUDIO']['silent'] == App_settings.Options['Silent'][index][1]:  self.silent.SetSelection(index); break
 		
 		# PROCESS
 		if self.config['PROCESS']['music_1'] in instru:		self.music_1.SetStringSelection(self.config['PROCESS']['music_1'])
@@ -237,8 +239,8 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.low_pass.Value  = int(self.config['PROCESS']['low_pass'])
 
 		# OPTIONS
-		for index in range(len(App.settings.Options['Speed'])):
-			if self.config['OPTIONS']['speed'] == App.settings.Options['Speed'][index]:  self.speed.Value = index; break
+		for index in range(len(App_settings.Options['Speed'])):
+			if self.config['OPTIONS']['speed'] == App_settings.Options['Speed'][index]:  self.speed.Value = index; break
 
 		self.chunk_size.Value = int(self.config['OPTIONS']['chunk_size']) // 100000
 
@@ -308,7 +310,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.Tabs.ChangeSelection(1)
 		
 		self.params['CONSOLE']	= self.CONSOLE
-		self.params['Progress']	= Gui.wx_Progress.Bar(self)  # Pass this wxForm to the Class for Progress Bar
+		self.params['Progress']	= wx_Progress.Bar(self)  # Pass this wxForm to the Class for Progress Bar
 
 		# Start processing
 		if self.timer is not None:  self.timer.Start(2000)  # Interval : 2 sec.
@@ -319,15 +321,15 @@ class KaraFanForm(Gui.wx_Window.Form):
 			self.thread.start()
 
 	def Process(self):
-		import App.inference;  self.CONSOLE.SetPage(self.html_start + '</body>')
+		from ..App import inference as App_inference;  self.CONSOLE.SetPage(self.html_start + '</body>')
 		
 		try:
-			App.inference.Process(self.params, self.config, wxWindow = self)  # Pass to "inference" this wxForm object
+			App_inference.Process(self.params, self.config, wxWindow = self)  # Pass to "inference" this wxForm object
 
 		except Exception as e:
 			if not self.timer is None:  self.timer.Stop()
 			
-			Gui.wx_Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2], self)
+			wx_Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2], self)
 
 
 	def Theme_Toggle_OnClick(self, event):
@@ -349,70 +351,70 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.Refresh()
 
 	def Btn_SysInfo_OnClick(self, event):
-		import App.sys_info
+		from ..App import sys_info as App_sys_info
 
 		self.sys_info.SetPage(self.html_start + '</body>')
-		self.sys_info.SetPage(self.html_start + App.sys_info.Get('14px') + '</body>')
+		self.sys_info.SetPage(self.html_start + App_sys_info.Get('14px') + '</body>')
 
 	def Btn_Preset_1_OnClick(self, event):
-		self.music_1.Value		= App.settings.Presets[0]['music_1']
-		self.music_2.Value		= App.settings.Presets[0]['music_2']
-		self.vocal_1.Value		= App.settings.Presets[0]['vocal_1']
-		self.vocal_2.Value		= App.settings.Presets[0]['vocal_2']
-		self.bleed_1.Value		= App.settings.Presets[0]['bleed_1']
-		self.bleed_2.Value		= App.settings.Presets[0]['bleed_2']
-		self.bleed_3.Value		= App.settings.Presets[0]['bleed_3']
-		self.bleed_4.Value		= App.settings.Presets[0]['bleed_4']
-		self.bleed_5.Value		= App.settings.Presets[0]['bleed_5']
-		self.bleed_6.Value		= App.settings.Presets[0]['bleed_6']
+		self.music_1.Value		= App_settings.Presets[0]['music_1']
+		self.music_2.Value		= App_settings.Presets[0]['music_2']
+		self.vocal_1.Value		= App_settings.Presets[0]['vocal_1']
+		self.vocal_2.Value		= App_settings.Presets[0]['vocal_2']
+		self.bleed_1.Value		= App_settings.Presets[0]['bleed_1']
+		self.bleed_2.Value		= App_settings.Presets[0]['bleed_2']
+		self.bleed_3.Value		= App_settings.Presets[0]['bleed_3']
+		self.bleed_4.Value		= App_settings.Presets[0]['bleed_4']
+		self.bleed_5.Value		= App_settings.Presets[0]['bleed_5']
+		self.bleed_6.Value		= App_settings.Presets[0]['bleed_6']
 
 	def Btn_Preset_2_OnClick(self, event):
-		self.music_1.Value		= App.settings.Presets[1]['music_1']
-		self.music_2.Value		= App.settings.Presets[1]['music_2']
-		self.vocal_1.Value		= App.settings.Presets[1]['vocal_1']
-		self.vocal_2.Value		= App.settings.Presets[1]['vocal_2']
-		self.bleed_1.Value		= App.settings.Presets[1]['bleed_1']
-		self.bleed_2.Value		= App.settings.Presets[1]['bleed_2']
-		self.bleed_3.Value		= App.settings.Presets[1]['bleed_3']
-		self.bleed_4.Value		= App.settings.Presets[1]['bleed_4']
-		self.bleed_5.Value		= App.settings.Presets[1]['bleed_5']
-		self.bleed_6.Value		= App.settings.Presets[1]['bleed_6']
+		self.music_1.Value		= App_settings.Presets[1]['music_1']
+		self.music_2.Value		= App_settings.Presets[1]['music_2']
+		self.vocal_1.Value		= App_settings.Presets[1]['vocal_1']
+		self.vocal_2.Value		= App_settings.Presets[1]['vocal_2']
+		self.bleed_1.Value		= App_settings.Presets[1]['bleed_1']
+		self.bleed_2.Value		= App_settings.Presets[1]['bleed_2']
+		self.bleed_3.Value		= App_settings.Presets[1]['bleed_3']
+		self.bleed_4.Value		= App_settings.Presets[1]['bleed_4']
+		self.bleed_5.Value		= App_settings.Presets[1]['bleed_5']
+		self.bleed_6.Value		= App_settings.Presets[1]['bleed_6']
 
 	def Btn_Preset_3_OnClick(self, event):
-		self.music_1.Value		= App.settings.Presets[2]['music_1']
-		self.music_2.Value		= App.settings.Presets[2]['music_2']
-		self.vocal_1.Value		= App.settings.Presets[2]['vocal_1']
-		self.vocal_2.Value		= App.settings.Presets[2]['vocal_2']
-		self.bleed_1.Value		= App.settings.Presets[2]['bleed_1']
-		self.bleed_2.Value		= App.settings.Presets[2]['bleed_2']
-		self.bleed_3.Value		= App.settings.Presets[2]['bleed_3']
-		self.bleed_4.Value		= App.settings.Presets[2]['bleed_4']
-		self.bleed_5.Value		= App.settings.Presets[2]['bleed_5']
-		self.bleed_6.Value		= App.settings.Presets[2]['bleed_6']
+		self.music_1.Value		= App_settings.Presets[2]['music_1']
+		self.music_2.Value		= App_settings.Presets[2]['music_2']
+		self.vocal_1.Value		= App_settings.Presets[2]['vocal_1']
+		self.vocal_2.Value		= App_settings.Presets[2]['vocal_2']
+		self.bleed_1.Value		= App_settings.Presets[2]['bleed_1']
+		self.bleed_2.Value		= App_settings.Presets[2]['bleed_2']
+		self.bleed_3.Value		= App_settings.Presets[2]['bleed_3']
+		self.bleed_4.Value		= App_settings.Presets[2]['bleed_4']
+		self.bleed_5.Value		= App_settings.Presets[2]['bleed_5']
+		self.bleed_6.Value		= App_settings.Presets[2]['bleed_6']
 
 	def Btn_Preset_4_OnClick(self, event):
-		self.music_1.Value		= App.settings.Presets[3]['music_1']
-		self.music_2.Value		= App.settings.Presets[3]['music_2']
-		self.vocal_1.Value		= App.settings.Presets[3]['vocal_1']
-		self.vocal_2.Value		= App.settings.Presets[3]['vocal_2']
-		self.bleed_1.Value		= App.settings.Presets[3]['bleed_1']
-		self.bleed_2.Value		= App.settings.Presets[3]['bleed_2']
-		self.bleed_3.Value		= App.settings.Presets[3]['bleed_3']
-		self.bleed_4.Value		= App.settings.Presets[3]['bleed_4']
-		self.bleed_5.Value		= App.settings.Presets[3]['bleed_5']
-		self.bleed_6.Value		= App.settings.Presets[3]['bleed_6']
+		self.music_1.Value		= App_settings.Presets[3]['music_1']
+		self.music_2.Value		= App_settings.Presets[3]['music_2']
+		self.vocal_1.Value		= App_settings.Presets[3]['vocal_1']
+		self.vocal_2.Value		= App_settings.Presets[3]['vocal_2']
+		self.bleed_1.Value		= App_settings.Presets[3]['bleed_1']
+		self.bleed_2.Value		= App_settings.Presets[3]['bleed_2']
+		self.bleed_3.Value		= App_settings.Presets[3]['bleed_3']
+		self.bleed_4.Value		= App_settings.Presets[3]['bleed_4']
+		self.bleed_5.Value		= App_settings.Presets[3]['bleed_5']
+		self.bleed_6.Value		= App_settings.Presets[3]['bleed_6']
 
 	def Btn_Preset_5_OnClick(self, event):
-		self.music_1.Value		= App.settings.Presets[4]['music_1']
-		self.music_2.Value		= App.settings.Presets[4]['music_2']
-		self.vocal_1.Value		= App.settings.Presets[4]['vocal_1']
-		self.vocal_2.Value		= App.settings.Presets[4]['vocal_2']
-		self.bleed_1.Value		= App.settings.Presets[4]['bleed_1']
-		self.bleed_2.Value		= App.settings.Presets[4]['bleed_2']
-		self.bleed_3.Value		= App.settings.Presets[4]['bleed_3']
-		self.bleed_4.Value		= App.settings.Presets[4]['bleed_4']
-		self.bleed_5.Value		= App.settings.Presets[4]['bleed_5']
-		self.bleed_6.Value		= App.settings.Presets[4]['bleed_6']
+		self.music_1.Value		= App_settings.Presets[4]['music_1']
+		self.music_2.Value		= App_settings.Presets[4]['music_2']
+		self.vocal_1.Value		= App_settings.Presets[4]['vocal_1']
+		self.vocal_2.Value		= App_settings.Presets[4]['vocal_2']
+		self.bleed_1.Value		= App_settings.Presets[4]['bleed_1']
+		self.bleed_2.Value		= App_settings.Presets[4]['bleed_2']
+		self.bleed_3.Value		= App_settings.Presets[4]['bleed_3']
+		self.bleed_4.Value		= App_settings.Presets[4]['bleed_4']
+		self.bleed_5.Value		= App_settings.Presets[4]['bleed_5']
+		self.bleed_6.Value		= App_settings.Presets[4]['bleed_6']
 
 	def Btn_input_Path_OnClick( self, event ):
 		dlg = wx.DirDialog(self, "Choose a folder :", "", wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
@@ -459,7 +461,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 				'bleed_6': self.bleed_6.Value,
 			},
 			'OPTIONS': {
-				'speed': App.settings.Options['Speed'][self.speed.Value],
+				'speed': App_settings.Options['Speed'][self.speed.Value],
 				'chunk_size': 	self.chunk_size.Value * 100000,
 			},
 			'BONUS': {
@@ -472,7 +474,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 				'large_gpu':	False,
 			}
 		}
-		App.settings.Save(self.Gdrive, False, self.config)
+		App_settings.Save(self.Gdrive, False, self.config)
 
 		# If it's a REAL close event
 		if not event is None:
@@ -482,14 +484,14 @@ class KaraFanForm(Gui.wx_Window.Form):
 
 	# Update GPU info
 	def OnTimer(self, event):
-		GPU = Gui.wx_GPUtil.getStatus()[0]
+		GPU = wx_GPUtil.getStatus()[0]
 		if GPU:
 			self.GPU_info.SetLabel(f"{GPU.memoryUsed / 1024:.2f} GB - ({GPU.memoryUtil * 100:.0f}%) - Load : {GPU.load * 100:.0f} % - Temp : {GPU.temperature:.0f} °C")
 
 	def Show_Help(self, event):
 		label = event.GetEventObject().GetName()
-		if label in App.settings.Help_Dico:
-			self.HELP.SetPage(self.help_start + App.settings.Help_Dico[label] + '</body>')
+		if label in App_settings.Help_Dico:
+			self.HELP.SetPage(self.help_start + App_settings.Help_Dico[label] + '</body>')
 
 	# Don't allow to type in the Combo Boxes (Better than "READONLY" that make the background color grey)
 	def ComboBox_OnKeyDown(self, event):
@@ -537,7 +539,7 @@ class KaraFanForm(Gui.wx_Window.Form):
 		self.high_pass_OnSlider(None)
 
 	def speed_OnSlider(self, event):
-		self.speed_readout.SetLabel(App.settings.Options['Speed'][self.speed.Value])
+		self.speed_readout.SetLabel(App_settings.Options['Speed'][self.speed.Value])
 
 	def chunk_size_OnSlider(self, event):
 		text = str(self.chunk_size.Value * 100) if self.chunk_size.Value < 10 else "1 000"

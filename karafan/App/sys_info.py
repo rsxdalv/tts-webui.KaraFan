@@ -4,7 +4,7 @@
 #   https://github.com/Captain-FLAM/KaraFan
 
 import os, sys, subprocess, json, regex
-from distutils import spawn
+import shutil
 
 def Get(font_size):
 
@@ -89,7 +89,7 @@ def Get(font_size):
 			# If the platform is Windows and nvidia-smi 
 			# could not be found from the environment path, 
 			# try to find it from system drive with default installation path
-			nvidia_smi = spawn.find_executable('nvidia-smi')
+			nvidia_smi = shutil.which('nvidia-smi')
 			if nvidia_smi is None:
 				nvidia_smi = "%s\\Program Files\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe" % os.environ['systemdrive']
 		else:

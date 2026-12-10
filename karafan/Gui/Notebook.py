@@ -14,7 +14,9 @@ Theme = ""
 def Run(params):
 
 	global Theme
-	import App.settings, Gui.Progress, Gui.Error
+	from .. import App
+	from ..App import settings as App_settings
+	from . import Progress as Gui_Progress, Error as Gui_Error
 
 	Gdrive  = params['Gdrive']
 	Project = params['Project']
@@ -55,16 +57,16 @@ def Run(params):
 		return widgets.HTML('<div class="'+ ('short' if short else 'option') + f'-label" onmouseenter="show_help(\'{index}\')">{text}</div>')
 	
 	# Get local version
-	with open(os.path.join(Project, "App", "__init__.py"), "r") as version_file:
+	with open(App.__file__, "r") as version_file:
 		Version = version_file.readline().replace("# Version", "").strip()
 
 	# Get config values
-	config = App.settings.Load(Gdrive, isColab)
+	config = App_settings.Load(Gdrive, isColab)
 	Theme = config['BONUS']['THEME']
 
 	# Fill Models dropdowns
 	vocals = ["----"]; instru = ["----"]
-	with open(os.path.join(Project, "Data", "Models.csv")) as csvfile:
+	with open(os.path.join(App.DATA_DIR, "Models.csv")) as csvfile:
 		reader = csv.DictReader(csvfile)
 		for row in reader:
 			if row['Use'] == "x":
@@ -88,9 +90,9 @@ def Run(params):
 	# AUDIO
 	input_path		= widgets.Text(config['AUDIO']['input'], continuous_update=True, layout = {'width':'310px'}, style=font_input)
 	output_path		= widgets.Text(config['AUDIO']['output'], continuous_update=True, layout = {'width':'310px'}, style=font_input)
-	normalize		= widgets.Dropdown(value = config['AUDIO']['normalize'], options = App.settings.Options['Normalize'], layout = {'width':'70px'}, style=font_input)
-	output_format	= widgets.Dropdown(value = config['AUDIO']['output_format'], options = App.settings.Options['Format'], layout = {'width':('145px' if isColab else '153px')}, style=font_input)
-	silent			= widgets.Dropdown(value = config['AUDIO']['silent'], options = App.settings.Options['Silent'], layout = {'width':'100px'}, style=font_input)
+	normalize		= widgets.Dropdown(value = config['AUDIO']['normalize'], options = App_settings.Options['Normalize'], layout = {'width':'70px'}, style=font_input)
+	output_format	= widgets.Dropdown(value = config['AUDIO']['output_format'], options = App_settings.Options['Format'], layout = {'width':('145px' if isColab else '153px')}, style=font_input)
+	silent			= widgets.Dropdown(value = config['AUDIO']['silent'], options = App_settings.Options['Silent'], layout = {'width':'100px'}, style=font_input)
 	infra_bass		= widgets.Checkbox((config['AUDIO']['infra_bass'].lower() == "true"), indent=False, style=font_input, layout=checkbox_layout)
 	
 	# PROCESS
@@ -110,7 +112,7 @@ def Run(params):
 	bleed_6			= widgets.Dropdown(options = instru, layout = {'width':'200px'}, style=font_input)
 	
 	# OPTIONS
-	speed			= widgets.SelectionSlider(value = config['OPTIONS']['speed'], options = App.settings.Options['Speed'], readout=True, style=font_input) 
+	speed			= widgets.SelectionSlider(value = config['OPTIONS']['speed'], options = App_settings.Options['Speed'], readout=True, style=font_input) 
 	chunk_size		= widgets.IntSlider(int(config['OPTIONS']['chunk_size']), min=100000, max=1000000, step=100000, readout_format = ',d', style=font_input)
 	
 	# BONUS
@@ -208,7 +210,6 @@ def Run(params):
 	#*********************
 	
 	def on_Btn_Start_clicked(b):
-		import App.settings
 
 		global Running, Theme
 
@@ -280,7 +281,7 @@ def Run(params):
 				'large_gpu':	False,
 			}
 		}
-		App.settings.Save(Gdrive, isColab, config)
+		App_settings.Save(Gdrive, isColab, config)
 
 		tab.selected_index = 1
 		
@@ -289,90 +290,90 @@ def Run(params):
 			display(HTML('<script type="application/javascript">show_titles();</script>'))
 
 		params['CONSOLE']	= CONSOLE
-		params['Progress']	= Gui.Progress.Bar(Progress_Bar, Progress_Text)  # Class for Progress Bar
+		params['Progress']	= Gui_Progress.Bar(Progress_Bar, Progress_Text)  # Class for Progress Bar
 
 		# Start processing
 		if not Running:
 			Running = True
 			CONSOLE.clear_output(wait = True)  # wait until a new output is available ... for 1st : "Loading PyTorch, please wait ..."
 			
-			import App.inference
+			from ..App import inference as App_inference
 			try:
-				App.inference.Process(params, config, wxWindow = None)  # Tell "inference" to use ipywidgets
+				App_inference.Process(params, config, wxWindow = None)  # Tell "inference" to use ipywidgets
 			
 			except Exception as e:
-				Gui.Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2])
-				App.inference.Exit()
+				Gui_Error.Report(f"{e.__class__.__name__} : {e}", sys.exc_info()[2])
+				App_inference.Exit()
 			
 			Running = False
 
 
 	def on_Btn_SysInfo_clicked(b):
-		import App.sys_info
+		from ..App import sys_info as App_sys_info
 
 		font_size = '13px' if isColab == True else '12px'
 		sys_info.value = ""
-		sys_info.value = App.sys_info.Get(font_size)
+		sys_info.value = App_sys_info.Get(font_size)
 
 	def on_Btn_Preset_1_clicked(b):
-		music_1.value		= App.settings.Presets[0]['music_1']
-		music_2.value		= App.settings.Presets[0]['music_2']
-		vocal_1.value		= App.settings.Presets[0]['vocal_1']
-		vocal_2.value		= App.settings.Presets[0]['vocal_2']
-		bleed_1.value		= App.settings.Presets[0]['bleed_1']
-		bleed_2.value		= App.settings.Presets[0]['bleed_2']
-		bleed_3.value		= App.settings.Presets[0]['bleed_3']
-		bleed_4.value		= App.settings.Presets[0]['bleed_4']
-		bleed_5.value		= App.settings.Presets[0]['bleed_5']
-		bleed_6.value		= App.settings.Presets[0]['bleed_6']
+		music_1.value		= App_settings.Presets[0]['music_1']
+		music_2.value		= App_settings.Presets[0]['music_2']
+		vocal_1.value		= App_settings.Presets[0]['vocal_1']
+		vocal_2.value		= App_settings.Presets[0]['vocal_2']
+		bleed_1.value		= App_settings.Presets[0]['bleed_1']
+		bleed_2.value		= App_settings.Presets[0]['bleed_2']
+		bleed_3.value		= App_settings.Presets[0]['bleed_3']
+		bleed_4.value		= App_settings.Presets[0]['bleed_4']
+		bleed_5.value		= App_settings.Presets[0]['bleed_5']
+		bleed_6.value		= App_settings.Presets[0]['bleed_6']
 		
 	def on_Btn_Preset_2_clicked(b):
-		music_1.value		= App.settings.Presets[1]['music_1']
-		music_2.value		= App.settings.Presets[1]['music_2']
-		vocal_1.value		= App.settings.Presets[1]['vocal_1']
-		vocal_2.value		= App.settings.Presets[1]['vocal_2']
-		bleed_1.value		= App.settings.Presets[1]['bleed_1']
-		bleed_2.value		= App.settings.Presets[1]['bleed_2']
-		bleed_3.value		= App.settings.Presets[1]['bleed_3']
-		bleed_4.value		= App.settings.Presets[1]['bleed_4']
-		bleed_5.value		= App.settings.Presets[1]['bleed_5']
-		bleed_6.value		= App.settings.Presets[1]['bleed_6']
+		music_1.value		= App_settings.Presets[1]['music_1']
+		music_2.value		= App_settings.Presets[1]['music_2']
+		vocal_1.value		= App_settings.Presets[1]['vocal_1']
+		vocal_2.value		= App_settings.Presets[1]['vocal_2']
+		bleed_1.value		= App_settings.Presets[1]['bleed_1']
+		bleed_2.value		= App_settings.Presets[1]['bleed_2']
+		bleed_3.value		= App_settings.Presets[1]['bleed_3']
+		bleed_4.value		= App_settings.Presets[1]['bleed_4']
+		bleed_5.value		= App_settings.Presets[1]['bleed_5']
+		bleed_6.value		= App_settings.Presets[1]['bleed_6']
 		
 	def on_Btn_Preset_3_clicked(b):
-		music_1.value		= App.settings.Presets[2]['music_1']
-		music_2.value		= App.settings.Presets[2]['music_2']
-		vocal_1.value		= App.settings.Presets[2]['vocal_1']
-		vocal_2.value		= App.settings.Presets[2]['vocal_2']
-		bleed_1.value		= App.settings.Presets[2]['bleed_1']
-		bleed_2.value		= App.settings.Presets[2]['bleed_2']
-		bleed_3.value		= App.settings.Presets[2]['bleed_3']
-		bleed_4.value		= App.settings.Presets[2]['bleed_4']
-		bleed_5.value		= App.settings.Presets[2]['bleed_5']
-		bleed_6.value		= App.settings.Presets[2]['bleed_6']
+		music_1.value		= App_settings.Presets[2]['music_1']
+		music_2.value		= App_settings.Presets[2]['music_2']
+		vocal_1.value		= App_settings.Presets[2]['vocal_1']
+		vocal_2.value		= App_settings.Presets[2]['vocal_2']
+		bleed_1.value		= App_settings.Presets[2]['bleed_1']
+		bleed_2.value		= App_settings.Presets[2]['bleed_2']
+		bleed_3.value		= App_settings.Presets[2]['bleed_3']
+		bleed_4.value		= App_settings.Presets[2]['bleed_4']
+		bleed_5.value		= App_settings.Presets[2]['bleed_5']
+		bleed_6.value		= App_settings.Presets[2]['bleed_6']
 		
 	def on_Btn_Preset_4_clicked(b):
-		music_1.value		= App.settings.Presets[3]['music_1']
-		music_2.value		= App.settings.Presets[3]['music_2']
-		vocal_1.value		= App.settings.Presets[3]['vocal_1']
-		vocal_2.value		= App.settings.Presets[3]['vocal_2']
-		bleed_1.value		= App.settings.Presets[3]['bleed_1']
-		bleed_2.value		= App.settings.Presets[3]['bleed_2']
-		bleed_3.value		= App.settings.Presets[3]['bleed_3']
-		bleed_4.value		= App.settings.Presets[3]['bleed_4']
-		bleed_5.value		= App.settings.Presets[3]['bleed_5']
-		bleed_6.value		= App.settings.Presets[3]['bleed_6']
+		music_1.value		= App_settings.Presets[3]['music_1']
+		music_2.value		= App_settings.Presets[3]['music_2']
+		vocal_1.value		= App_settings.Presets[3]['vocal_1']
+		vocal_2.value		= App_settings.Presets[3]['vocal_2']
+		bleed_1.value		= App_settings.Presets[3]['bleed_1']
+		bleed_2.value		= App_settings.Presets[3]['bleed_2']
+		bleed_3.value		= App_settings.Presets[3]['bleed_3']
+		bleed_4.value		= App_settings.Presets[3]['bleed_4']
+		bleed_5.value		= App_settings.Presets[3]['bleed_5']
+		bleed_6.value		= App_settings.Presets[3]['bleed_6']
 		
 	def on_Btn_Preset_5_clicked(b):
-		music_1.value		= App.settings.Presets[4]['music_1']
-		music_2.value		= App.settings.Presets[4]['music_2']
-		vocal_1.value		= App.settings.Presets[4]['vocal_1']
-		vocal_2.value		= App.settings.Presets[4]['vocal_2']
-		bleed_1.value		= App.settings.Presets[4]['bleed_1']
-		bleed_2.value		= App.settings.Presets[4]['bleed_2']
-		bleed_3.value		= App.settings.Presets[4]['bleed_3']
-		bleed_4.value		= App.settings.Presets[4]['bleed_4']
-		bleed_5.value		= App.settings.Presets[4]['bleed_5']
-		bleed_6.value		= App.settings.Presets[4]['bleed_6']
+		music_1.value		= App_settings.Presets[4]['music_1']
+		music_2.value		= App_settings.Presets[4]['music_2']
+		vocal_1.value		= App_settings.Presets[4]['vocal_1']
+		vocal_2.value		= App_settings.Presets[4]['vocal_2']
+		bleed_1.value		= App_settings.Presets[4]['bleed_1']
+		bleed_2.value		= App_settings.Presets[4]['bleed_2']
+		bleed_3.value		= App_settings.Presets[4]['bleed_3']
+		bleed_4.value		= App_settings.Presets[4]['bleed_4']
+		bleed_5.value		= App_settings.Presets[4]['bleed_5']
+		bleed_6.value		= App_settings.Presets[4]['bleed_6']
 		
 	# Link Buttons to functions
 	Btn_Preset_1.on_click(on_Btn_Preset_1_clicked)
@@ -449,8 +450,8 @@ def Run(params):
 <script type="application/javascript">\
 var help_index = {};'
 	
-	for index in App.settings.Help_Dico.keys():
-		javascript += f'\nhelp_index["{index}"] = "{App.settings.Help_Dico[index]}";'
+	for index in App_settings.Help_Dico.keys():
+		javascript += f'\nhelp_index["{index}"] = "{App_settings.Help_Dico[index]}";'
 
 	javascript += '\
 function show_help(index) {\
